@@ -1,0 +1,23 @@
+{
+  "name": "@ai-wrapped/mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "ai-wrapped-mcp": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ai-wrapped/adapters": "*",
+    "@ai-wrapped/core": "*",
+    "@modelcontextprotocol/sdk": "^1.11.4",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  }
+}

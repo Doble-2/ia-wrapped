@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0a0a0e;
+  color: #f4f4f8;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: #c5c4ff;
+  color: #121216;
+}
+
+.irid-pill-bg {
+  background: linear-gradient(112deg, #f3c669 0%, #c6f3ad 42%, #8ae7e0 72%, #b9b5ff 100%);
+}
+
+.irid-border {
+  background: linear-gradient(130deg, #f3b54a 0%, #8fd65b 32%, #4fd1c5 65%, #7c5cff 100%);
+}
+
+.aura-card-bg {
+  background:
+    radial-gradient(ellipse 95% 48% at 50% 100%, rgba(102, 74, 212, 0.36), rgba(67, 42, 138, 0.12) 55%, transparent 82%),
+    #17171c;
+}
+
+.aura-card-chaos-bg {
+  background:
+    radial-gradient(ellipse 95% 48% at 50% 100%, rgba(243, 181, 74, 0.24), rgba(192, 132, 252, 0.14) 55%, transparent 82%),
+    #17171c;
+}

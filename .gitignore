@@ -1,0 +1,10 @@
+node_modules/
+.next/
+dist/
+out/
+.env
+.env.local
+apps/web/.data/
+*.tsbuildinfo
+next-env.d.ts
+*.log
