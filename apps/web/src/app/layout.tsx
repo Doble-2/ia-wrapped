@@ -15,9 +15,11 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AI Wrapped 2026 · Tu año con la IA',
+  title: 'AI Wrapped · Tu año construyendo con IA',
+  twitter: { card: 'summary_large_image' },
+  openGraph: { title: 'Tu año tiene personalidad. AI Wrapped.', description: 'Tus prompts, tus rachas y tus pequeños dramas con la IA. Genera el tuyo.', type: 'website' },
   description:
-    'Analiza tus historiales locales con MCP, descarga tus tarjetas 9:16 y compara tu año en Modo Pro y Modo Caos.',
+    'Tu año construyendo con IA. Combina tus equipos, descubre tus rachas y comparte tu Wrapped en X o Stories. Local, open source y sin cuenta.',
 };
 
 export default function RootLayout({

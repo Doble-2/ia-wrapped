@@ -78,5 +78,18 @@ export function sanitizePayload(payload: WrappedPayload, anonymousMode = false):
     }
   }
 
+  if (anonymousMode) {
+    // Anonymity must remove free text, not only rename its surrounding context.
+    cloned.pro.linguistic = { politeCount: 0, politePct: 0, questionCount: 0, questionPct: 0, starterPhrases: {}, topWords: [] };
+    cloned.pro.skillsInstalled = [];
+    cloned.pro.mcpServers = [];
+    if (cloned.chaos) {
+      cloned.chaos.highlights = [];
+      cloned.chaos.errorBurst = null;
+      cloned.chaos.promptInvestigation = { suspects: [] };
+      cloned.chaos.catchphrases = cloned.chaos.catchphrases.filter(p => ['sigue', 'dale', 'ok', 'gracias', 'no funciona', 'otra vez', 'hazlo', 'continúa'].includes(p.label));
+    }
+    if (cloned.coverage) cloned.coverage.includesText = false;
+  }
   return cloned;
 }
