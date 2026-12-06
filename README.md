@@ -128,3 +128,47 @@ No se necesita Supabase para crear y compartir PNGs. No incluyas tus JSON ni `.d
 - `apps/web`: importación privada, estudio de tarjetas y perfiles.
 
 MIT · [TheYisusMano/ia-wrapped](https://github.com/TheYisusMano/ia-wrapped)
+
+### Experiencia DEV//REWIND
+
+DEV//REWIND conserva el formato Wrapped 1.0 y sus rutas. La sección opcional
+`editorial.stories` acepta historias locales con `id`, `type`, `layout`, `theme`,
+`title`, `body`, `confidence`, `score` y `shareable`. El esquema del paquete core
+define los valores permitidos. Una historia editorial inválida se descarta sin
+impedir la importación de las métricas. El navegador usa temas y diseños propios
+y trata el contenido del archivo como texto. Una historia marcada como privada
+puede verse en local, pero no se puede preparar para compartir. El filtro de texto
+ayuda a ocultar credenciales y enlaces, pero no garantiza que detecte datos privados.
+
+El reproductor ofrece reproducción opcional, teclado, gestos, ampliación y
+sonidos sintetizados localmente. Las exportaciones PNG permiten ocultar el
+alias y métricas concretas. El menú nativo para compartir depende del navegador;
+en los demás casos se descarga el archivo.
+
+La experiencia local funciona sin cuenta ni APIs de IA. El despliegue sigue
+usando Next.js para las rutas públicas dinámicas y GitHub público. El catálogo
+registra los 50 conceptos del documento, con datos requeridos y dirección visual
+por concepto. El navegador calcula las historias que tienen métricas suficientes.
+Otras, como el commit más gracioso, requieren una historia escrita en el JSON
+del asistente. Usa `catalogId` para escoger un concepto y `roast` para aportar
+variantes de humor optativas. La selección prioriza recomendaciones disponibles,
+limita la repetición por categoría y conserva el cierre. El reproductor permite
+abrir todas las historias elegibles si alguna quedó fuera.
+
+Siguen pendientes la exportación estática, las escenas WebGL, la totalidad de
+composiciones del documento y la exportación animada o por lotes.
+
+### Prompt maestro 1.0.0
+
+La pantalla de importación copia el prompt de extracción, análisis y guion
+con el año, el equipo y la zona seleccionados. El formato DEV//REWIND 1.0.0
+valida `metadata`, `sources`, `statistics`, `evidence`, `stories`, `summary`
+y `qualityReport`. Lleva un bloque `wrapped` 1.0 para reutilizar las métricas
+y los índices. No renombres un archivo Wrapped anterior a 1.0.0: se sigue
+aceptando tal como fue generado.
+
+Las historias referencian fuentes y evidencias por ID. Las cifras desconocidas
+se dejan como `null` en `statistics`. El selector usa las historias destacadas,
+sus puntuaciones y el catálogo visual. Bloquea la exportación individual cuando
+la historia o su evidencia es sensible, o cuando procede de una fuente privada
+o profesional. Las historias, los captions y el cierre se preparan localmente.

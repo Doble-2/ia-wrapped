@@ -1,14 +1,173 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, LockKeyhole, Terminal, Download } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, LockKeyhole, ShieldCheck, Sparkles, Terminal } from 'lucide-react';
 import { HubShell } from '@/components/hub-shell';
+import { HeroEditionCard } from '@/components/rewind-premiere';
+import { RewindArt } from '@/components/rewind-art';
+
+const sources = ['Claude Code', 'Codex', 'Cursor', 'Gemini CLI', 'T3 Code', 'Antigravity'];
+const previews = [
+  {
+    theme: 'lavender',
+    art: 'orb',
+    badge: 'ARQUETIPO · 01',
+    stat: '1,420',
+    unit: 'prompts',
+    label: 'Tu personalidad',
+    title: 'Arquitecto de medianoche',
+    detail: 'Descubre el ritmo que marcó tu año.',
+  },
+  {
+    theme: 'orange',
+    art: 'wave',
+    badge: 'TERMINAL · 02',
+    stat: '19×',
+    unit: 'reintentos',
+    label: 'Las tomas falsas',
+    title: 'Otra vez el mismo bug',
+    detail: 'Todo año merece una escena poscréditos.',
+  },
+  {
+    theme: 'lime',
+    art: 'bars',
+    badge: 'RACHA · 03',
+    stat: '42d',
+    unit: 'seguidos',
+    label: 'Tu año en código',
+    title: 'Del prompt al commit',
+    detail: 'Tus rachas y tus meses más intensos.',
+  },
+] as const;
+
 export default function Home() {
-  return <HubShell>
-    <section className="landing-hero">
-      <div className="hero-copy"><p className="eyebrow"><span className="live-dot"/> EDICIÓN 2026 · PARA QUIENES CONSTRUYEN CON IA</p><h1>El año que<br/>hiciste <em>ship.</em><br/>Y dijiste <span className="outlined">«sigue».</span></h1><p className="hero-description">Tus prompts, tus rachas y tus pequeños dramas con la IA. Pruébalo al instante en tu navegador con el ejemplo interactivo, sube tus logs locales o conecta tu GitHub.</p><div className="actions"><Link className="primary-action" href="/upload">Generar mi Wrapped <ArrowUpRight size={19}/></Link><Link className="secondary-action" href="/upload?demo=1">Probar en 1 clic <ArrowRight size={16}/></Link></div><p className="fine-print"><LockKeyhole size={13}/> Open source · Sin cuenta · Todo corre en tu navegador.</p></div>
-      <div className="hero-art" aria-label="Ejemplo ilustrativo de tarjeta Wrapped"><div className="art-orbit"/><div className="demo-card"><div className="card-top"><span>AI WRAPPED / 2026</span><span>DEMO</span></div><div className="demo-symbol">↗</div><p className="eyebrow">TU PERSONALIDAD DE BUILDER</p><h2>Un prompt más.<br/>Y cierro.</h2><div className="demo-number">3.816<span>prompts después…</span></div><div className="demo-stats"><div><strong>12 días</strong><span>de racha</span></div><div><strong>23:00</strong><span>hora pico</span></div></div><div className="card-bottom"><span>Datos de ejemplo</span><span>¿Y el tuyo? ↗</span></div></div><span className="art-sticker">git commit -m "ya casi"</span></div>
-    </section>
-    <div className="source-strip"><span>HISTORIAL LOCAL DE</span><strong>Claude Code</strong><strong>Codex</strong><strong>Cursor</strong><strong>Gemini CLI</strong><strong>T3 Code</strong><strong>Antigravity</strong><Link href="/repo">Ver cobertura ↗</Link></div>
-    <section className="how-section"><div><p className="eyebrow">DE TUS LOGS AL GROUP CHAT</p><h2>Tres pasos.<br/>Cero instalaciones obligatorias.</h2></div><div className="steps-grid">{[{n:'01', icon:Terminal,title:'Abre y prueba al instante',text:'Prueba el ejemplo en 1 clic, arrastra logs .jsonl/.json, o copia el prompt para que tu IA busque todo por ti.'},{n:'02',icon:LockKeyhole,title:'Combina entornos y GitHub',text:'Activa o quita máquinas sin duplicar eventos y suma una o varias cuentas de GitHub en la misma pestaña.'},{n:'03',icon:Download,title:'Llévalo al timeline',text:'Descarga una tarjeta para X o Stories. Copia el texto y reta a tu grupo a hacer la suya.'}].map(s=><article key={s.n}><div className="step-heading"><span>{s.n}</span><s.icon size={20}/></div><h3>{s.title}</h3><p>{s.text}</p></article>)}</div></section>
-    <section className="honesty-panel"><LockKeyhole size={24}/><div><h2>El flex está en la historia. No en inflar el contador.</h2><p>Solo registros disponibles. Sin horas «ahorradas», costes inventados ni rankings contra personas que no existen. Si falta una fuente, te lo decimos.</p></div><Link href="/repo" className="text-action">Leer el método <ArrowRight size={17}/></Link></section>
-  </HubShell>;
+  return (
+    <HubShell>
+      <div className="rewind-home is-cinematic">
+        <div className="landing-atmosphere" aria-hidden="true">
+          <div className="landing-grid-bg" />
+          <div className="landing-glow-a" />
+          <div className="landing-glow-b" />
+        </div>
+
+        <section className="rewind-hero is-showcase" aria-labelledby="hero-title">
+          <div className="rewind-hero-copy">
+            <p className="eyebrow landing-live-eyebrow">
+              <i className="live-pulse-dot" aria-hidden="true" />
+              AI WRAPPED · EDICIÓN 2026
+            </p>
+            <h1 id="hero-title">
+              Tu año tiene
+              <br />
+              <em>personalidad.</em>
+            </h1>
+            <p>
+              Tus mejores ideas, tus bugs más tercos y las conversaciones con IA que valía la pena recordar — en tarjetas 3D con memes y roasts listas para compartir.
+            </p>
+            <div className="edition-actions">
+              <Link className="primary-action" href="/upload">
+                Generar mi Wrapped <ArrowUpRight size={20} aria-hidden="true" />
+              </Link>
+              <Link className="secondary-action" href="/upload?demo=1">
+                Probar en 1 clic <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+            <div className="rewind-local-strip is-hero-strip">
+              <span>
+                <ShieldCheck size={13} aria-hidden="true" /> Sin cuenta
+              </span>
+              <span>
+                <Terminal size={13} aria-hidden="true" /> Procesamiento local
+              </span>
+              <span>
+                <Sparkles size={13} aria-hidden="true" /> Exportación PNG 4K
+              </span>
+            </div>
+          </div>
+
+          <HeroEditionCard year={2026} />
+        </section>
+
+        <section className="rewind-preview" aria-labelledby="rewind-preview-title">
+          <div className="rewind-section-heading">
+            <div>
+              <p className="eyebrow">CADA TARJETA, UN MUNDO</p>
+              <h2 id="rewind-preview-title">Conoce tu otro yo digital.</h2>
+              <p>Una muestra con datos ficticios.</p>
+            </div>
+            <Link className="text-action" href="/upload?demo=1">
+              Explorar demo <ArrowUpRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="rewind-preview-grid">
+            {previews.map(item => (
+              <article key={item.art} className={`rewind-example rewind-theme-${item.theme} is-showcase-card`}>
+                <div className="example-top">
+                  <p className="story-label">{item.label}</p>
+                  <span className="example-badge">{item.badge}</span>
+                </div>
+                <div className="example-stat-row">
+                  <strong>{item.stat}</strong>
+                  <span>{item.unit}</span>
+                </div>
+                <RewindArt kind={item.art} />
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>{item.detail}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="edition-guide" aria-labelledby="edition-guide-heading">
+          <h2 id="edition-guide-heading">
+            De tus logs
+            <br /> al grupo.
+          </h2>
+          <ol>
+            <li>
+              <div>
+                <h3>Copia el prompt</h3>
+                <p>Tu asistente reúne los datos y propone historias.</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <h3>Importa tu JSON</h3>
+                <p>Combina tus equipos y tus cuentas en el navegador.</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <h3>Revive el año</h3>
+                <p>Recorre las tarjetas 3D y descarga la que quieras compartir.</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section className="edition-sources" aria-labelledby="edition-sources-heading">
+          <h2 id="edition-sources-heading">Desde tu historial local</h2>
+          <ul>
+            {sources.map(source => (
+              <li key={source}>{source}</li>
+            ))}
+          </ul>
+          <Link href="/repo">
+            Ver cobertura <ArrowUpRight size={15} aria-hidden="true" />
+          </Link>
+        </section>
+
+        <section className="edition-privacy">
+          <LockKeyhole size={24} aria-hidden="true" />
+          <div>
+            <h2>Tus datos se quedan contigo.</h2>
+            <p>El historial se procesa en tu navegador. Es open source y puedes empezar sin cuenta.</p>
+          </div>
+          <Link className="text-action" href="/repo">
+            Leer el método <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+    </HubShell>
+  );
 }

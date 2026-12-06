@@ -1,13 +1,15 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Check, Copy, FileJson, FolderOpen, Github, Plus, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ArrowDownRight, Check, Copy, FileJson, FolderOpen, Github, Loader2, Plus, RotateCcw, ShieldCheck, Sparkles, X } from 'lucide-react';
 import {
   computeArchetype,
   extractSubmissionStats,
   mergeGitHubSnapshots,
   mergeWrappedEnvironments,
   normalizeWrappedInput,
+  normalizeRewindImport,
   sanitizePayload,
   type SubmissionSummary,
   type WrappedPayload,
@@ -82,14 +84,24 @@ async function pickDirectoryFiles(): Promise<File[]> {
   return collected;
 }
 
-export default function UploadPage() {
+export function RewindFlow() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const resultsPage = pathname === '/rewind';
+  const wantsDemo = params.get('demo') === '1';
+  const demoLoaded = useRef(false);
+  const [revealRequested, setRevealRequested] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [imports, setImports] = useState<Imported[]>([]);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
+  const importHeading = useRef<HTMLHeadingElement>(null);
+  const focusImportHeading = useRef(false);
+  const [importStep, setImportStep] = useState<'prompt' | 'files'>('prompt');
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [envName, setEnvName] = useState('Mi Mac');
+  const [envName, setEnvName] = useState('Mi equipo');
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [timezone, setTimezone] = useState('UTC');
   const [ghUser, setGhUser] = useState('');
@@ -101,14 +113,15 @@ export default function UploadPage() {
   const [githubOnlyView, setGithubOnlyView] = useState(false);
   const [canPickFolder, setCanPickFolder] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
-  const [pastedJson, setPastedJson] = useState('');
+  const pasteInputRef = useRef<HTMLTextAreaElement>(null);
+  const [hasPastedText, setHasPastedText] = useState(false);
 
   const aiPrompt = useMemo(
     () => buildAiCollectorPrompt({ environment: envName, year, timezone }),
     [envName, year, timezone]
   );
 
-  const cliCommand = `git clone https://github.com/TheYisusMano/ia-wrapped.git\ncd ia-wrapped && npm install\n# En cada equipo (usa el mismo --year y --timezone):\nnpm run wrapped -- --year ${year} --environment "${envName || 'Mi Mac'}" --github --out mac.json\nnpm run wrapped -- --year ${year} --environment "Laptop empresa" --github --out empresa.json`;
+  const cliCommand = `git clone https://github.com/Doble-2/ia-wrapped.git\ncd ia-wrapped && npm install\n# En cada equipo (usa el mismo --year y --timezone):\nnpm run wrapped -- --year ${year} --environment "${envName || 'Mi Mac'}" --github --out mac.json\nnpm run wrapped -- --year ${year} --environment "Laptop empresa" --github --out empresa.json`;
 
   useEffect(() => {
     try {
@@ -117,12 +130,25 @@ export default function UploadPage() {
       setTimezone('UTC');
     }
     setCanPickFolder(typeof (window as Window & { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function');
-    if (new URLSearchParams(window.location.search).get('demo') === '1') {
-      loadDemo();
+    if (input.current?.files?.length) {
+      void read(input.current.files);
     }
   }, []);
 
+  useEffect(() => {
+    if (!wantsDemo) {
+      demoLoaded.current = false;
+      return;
+    }
+    if (!demoLoaded.current) {
+      demoLoaded.current = true;
+      loadDemo();
+    }
+  }, [wantsDemo]);
+
   function loadDemo() {
+    demoLoaded.current = true;
+    setRevealRequested(true);
     setError('');
     setGhError('');
     setGithubOnlyView(false);
@@ -131,8 +157,26 @@ export default function UploadPage() {
     setImports(bundle.map(item => ({ id: crypto.randomUUID(), name: item.name, payload: item.payload, selected: true, isDemo: true })));
   }
 
+  useEffect(() => {
+    if (!focusImportHeading.current) return;
+    focusImportHeading.current = false;
+    importHeading.current?.focus({ preventScroll: true });
+    importHeading.current?.scrollIntoView({ block: 'start' });
+  }, [importStep]);
+
+  function goToImportStep(step: 'prompt' | 'files') {
+    focusImportHeading.current = true;
+    setImportStep(step);
+  }
+
   function resetAll() {
+    setRevealRequested(false);
+    router.push('/upload');
     setImports([]);
+    setImportStep('prompt');
+    if (pasteInputRef.current) pasteInputRef.current.value = '';
+    setHasPastedText(false);
+    setGhToken('');
     setExtraGithubAccounts([]);
     setRemovedGithubLogins([]);
     setGithubOnlyView(false);
@@ -208,6 +252,17 @@ export default function UploadPage() {
     }
     try {
       const merged = mergeWrappedEnvironments(selected.map(i => i.payload));
+      const editorial = selected.map(item => item.payload.editorial).filter(Boolean);
+      if (editorial.length) {
+        merged.editorial = {
+          closing: editorial.length === 1 ? editorial[0]?.closing : undefined,
+          stories: editorial.flatMap(item => item?.stories ?? []).slice(0, 50),
+          recommendedStories: [...new Set(editorial.flatMap(item => item?.recommendedStories ?? []))],
+          worst: editorial.find(item => item?.worst)?.worst,
+          best: editorial.find(item => item?.best)?.best,
+          funniest: editorial.find(item => item?.funniest)?.funniest,
+        };
+      }
       const allDemo = selected.every(i => i.isDemo);
       const fromImports =
         allDemo && extraGithubAccounts.length > 0
@@ -252,6 +307,14 @@ export default function UploadPage() {
     }
   }, [imports, extraGithubAccounts, removedGithubLogins, githubOnlyView, timezone, year]);
 
+  useEffect(() => {
+    if (!revealRequested) return;
+    setRevealRequested(false);
+    if (!combined.submission) return;
+    const target = combined.submission.isDemo ? '/rewind?demo=1' : '/rewind';
+    if (!resultsPage || wantsDemo !== combined.submission.isDemo) router.push(target);
+  }, [combined.submission, resultsPage, revealRequested, router, wantsDemo]);
+
   async function read(files: FileList | File[]) {
     setError('');
     setLoading(true);
@@ -289,9 +352,9 @@ export default function UploadPage() {
           if (imports.length + added.length + 1 > 8) {
             throw new Error('Puedes combinar hasta 8 entornos por colección. Quita uno para añadir otro.');
           }
-          const payload = sanitizePayload(normalizeWrappedInput(parsedJson), true);
-          if (!payload.pro.totals.humanPrompts) {
-            throw new Error(`${file.name}: no contiene prompts. Comprueba el año y las fuentes con la CLI.`);
+          const payload = sanitizePayload(normalizeRewindImport(parsedJson), true, true);
+          if (!payload.pro.totals.humanPrompts && !payload.github && !payload.editorial?.stories?.length) {
+            throw new Error(`${file.name}: no contiene prompts, actividad de GitHub ni historias elegibles. Comprueba el año y las fuentes.`);
           }
           added.push({ id: crypto.randomUUID(), name: file.name, payload, selected: true, isDemo: false });
         }
@@ -328,6 +391,7 @@ export default function UploadPage() {
         });
       }
 
+      setRevealRequested(true);
       setImports(prev => [...prev, ...added]);
     } catch (e) {
       setError(
@@ -414,17 +478,23 @@ export default function UploadPage() {
   function importPastedJson() {
     setError('');
     try {
+      const rawText = pasteInputRef.current?.value ?? '';
       if (imports.length + 1 > 8) {
         throw new Error('Puedes combinar hasta 8 entornos por colección. Quita uno para añadir otro.');
       }
-      const raw = parsePastedWrappedJson(pastedJson);
-      const payload = sanitizePayload(normalizeWrappedInput(raw), true);
-      if (!payload.pro.totals.humanPrompts) {
-        throw new Error('El JSON pegado no contiene prompts humanos.');
+      if (new Blob([rawText]).size > 25 * 1024 * 1024) {
+        throw new Error('El JSON supera 25 MB. Exporta un solo año o divide los entornos en varios archivos.');
+      }
+      const raw = parsePastedWrappedJson(rawText);
+      const payload = sanitizePayload(normalizeRewindImport(raw), true, true);
+      if (!payload.pro.totals.humanPrompts && !payload.github && !payload.editorial?.stories?.length) {
+        throw new Error('El JSON pegado no contiene prompts, actividad de GitHub ni historias elegibles.');
       }
       const label = payload.environment?.label || envName || 'Generado por IA';
+      setRevealRequested(true);
       setImports(prev => [...prev, { id: crypto.randomUUID(), name: `${label}.json`, payload, selected: true, isDemo: false }]);
-      setPastedJson('');
+      if (pasteInputRef.current) pasteInputRef.current.value = '';
+      setHasPastedText(false);
       setGithubOnlyView(false);
     } catch (e) {
       setError(
@@ -458,7 +528,7 @@ export default function UploadPage() {
         <input
           id="gh-user"
           className="field"
-          placeholder="@personal o @fospuca"
+          placeholder="Tu usuario de GitHub"
           value={ghUser}
           onChange={e => setGhUser(e.target.value)}
           onKeyDown={e => {
@@ -493,7 +563,9 @@ export default function UploadPage() {
         <summary>¿Quieres incluir actividad privada y desglose (commits, PRs, reviews)?</summary>
         <p className="fine-print">El token se envía directo desde tu navegador a api.github.com; nunca toca nuestro servidor ni se guarda.</p>
         <div className="github-connect-row" style={{ marginTop: 10 }}>
+          <label className="sr-only" htmlFor="gh-token">Token de GitHub</label>
           <input
+            id="gh-token"
             type="password"
             className="field"
             placeholder="Token fine-grained o classic (read:user)"
@@ -511,6 +583,17 @@ export default function UploadPage() {
   return (
     <HubShell>
       {picker}
+      {loading && <p className="notice upload-progress" role="status">
+        <Loader2 size={16} aria-hidden="true" /> Leyendo archivos en este navegador…
+      </p>}
+      {resultsPage && combined.submission && (
+        <AuraWrappedViewer
+          key={`${imports.filter(i => i.selected).map(i => i.id).join(':')}:${combined.githubAccounts.map(a => `${a.login}@${a.fetchedAt}`).join('|')}`}
+          submission={combined.submission}
+          local
+          premiere
+        />
+      )}
       {imports.length > 0 || githubOnlyView ? (
         <>
           <section className="environment-panel panel">
@@ -520,6 +603,7 @@ export default function UploadPage() {
                 <h2>{imports.length > 0 ? 'Un año. Todos tus entornos.' : 'Tus cuentas de GitHub.'}</h2>
               </div>
               <div className="actions" style={{ margin: 0 }}>
+                {!resultsPage && combined.submission && <Link className="primary-action" href="/rewind">Ver mi Rewind <ArrowDownRight size={16} aria-hidden="true" /></Link>}
                 <button className="secondary-action" disabled={loading} onClick={() => input.current?.click()}>
                   <Plus size={16} /> Añadir archivos
                 </button>
@@ -570,59 +654,102 @@ export default function UploadPage() {
           </section>
           {error && <p className="notice error" role="alert">{error}</p>}
           {combined.error && <p className="notice error" role="alert">{combined.error}</p>}
-          {combined.submission ? (
-            <AuraWrappedViewer
-              key={`${imports.filter(i => i.selected).map(i => i.id).join(':')}:${combined.githubAccounts.map(a => `${a.login}@${a.fetchedAt}`).join('|')}`}
-              submission={combined.submission}
-              local
-            />
-          ) : (
-            !combined.error && <p className="notice">Selecciona al menos un entorno.</p>
-          )}
+          {!combined.submission && !combined.error && <p className="notice">Selecciona al menos un entorno.</p>}
         </>
+      ) : resultsPage ? (
+        <section className="rewind-empty panel">
+          <h1>{wantsDemo ? 'Cargando la demo…' : 'Tu Rewind empieza con tus datos.'}</h1>
+          {!wantsDemo && <>
+            <p>Importa un archivo para ver tu recorrido. Los resultados privados viven en esta sesión y no se guardan en la URL.</p>
+            <Link href="/upload" className="primary-action">Importar datos</Link>
+            <Link href="/rewind?demo=1" className="text-action">Ver la demo</Link>
+          </>}
+        </section>
       ) : (
         <>
-          <div className="page-heading">
-            <p className="eyebrow">01 ABRE → 02 COMBINA → 03 COMPARTE</p>
-            <h1>Tu historial ya tiene la historia.</h1>
-            <p>
-              Pruébalo en 1 clic con el ejemplo interactivo, arrastra tus logs <code>.jsonl</code> o archivos <code>.json</code> directo al navegador, o conecta tu GitHub al instante.
-            </p>
-          </div>
-
-          <section className="panel demo-banner">
-            <div>
-              <p className="eyebrow">PRUEBA INMEDIATA · SIN TERMINAL</p>
-              <h2>¿Solo quieres probar todo ahora?</h2>
-              <p>Carga un ejemplo multi-entorno (Mac + VPS + GitHub) para probar deduplicación, Modo Pro/Caos, formato X/Stories y descarga PNG.</p>
-            </div>
-            <button className="primary-action" type="button" onClick={loadDemo}>
-              <Sparkles size={17} /> Probar estudio en 1 clic
-            </button>
-          </section>
-
-          <div className="upload-layout">
-            <section className="panel">
-              <span className="badge-label">01 / EN TU NAVEGADOR (SIN INSTALAR NADA)</span>
-              <h2 style={{ marginTop: 18 }}>Sube logs de Claude, Codex, Antigravity o JSON.</h2>
+          <div className="rewind-import-flow">
+            <div className="rewind-flow-progress" aria-hidden="true"><span /><span data-current={importStep === 'files'} /></div>
+            <p className="eyebrow">PASO {importStep === 'prompt' ? '01' : '02'} / 02</p>
+            <h1 ref={importHeading} tabIndex={-1}>{importStep === 'prompt' ? <>Recupera tus<br /><em>memorias digitales.</em></> : <>Trae todo<br /><em>tu universo.</em></>}</h1>
+            {error && <p className="notice error upload-error" role="alert">{error}</p>}
+            <div className="rewind-import-workbench" key={importStep}>
+            {importStep === 'prompt' ? <section className="rewind-import-panel rewind-import-setup" aria-labelledby="import-setup-title">
+              <h2 id="import-setup-title">Instrucciones para tu asistente</h2>
+              <p>Copia las instrucciones y envíaselas a tu asistente. Te devolverá un JSON con tus datos e historias.</p>
               <div className="env-inputs">
                 <div>
-                  <label className="field-label" htmlFor="env-name">Entorno (para logs .jsonl)</label>
+                  <label className="field-label" htmlFor="env-name">Nombre de este equipo</label>
                   <input id="env-name" className="field" maxLength={40} value={envName} onChange={e => setEnvName(e.target.value)} />
                 </div>
                 <div>
                   <label className="field-label" htmlFor="env-year">Año</label>
-                  <input
-                    id="env-year"
-                    type="number"
-                    className="field"
-                    min={2000}
-                    max={2100}
-                    value={year}
-                    onChange={e => setYear(Number(e.target.value) || new Date().getFullYear())}
-                  />
+                  <input id="env-year" type="number" className="field" min={2000} max={2100} value={year}
+                    onChange={e => setYear(Number(e.target.value) || new Date().getFullYear())} />
                 </div>
               </div>
+              <button className="primary-action rewind-copy-prompt" type="button" onClick={() => void copyAiPrompt()}>
+                <span className="rewind-copy-icon" data-copied={promptCopied}>
+                  <Copy size={17} aria-hidden="true" /><Check size={17} aria-hidden="true" />
+                </span>
+                {promptCopied ? 'Prompt copiado' : 'Copiar instrucciones'}
+              </button>
+              <span className="sr-only" role="status">{promptCopied ? 'Instrucciones copiadas al portapapeles.' : ''}</span>
+              <details className="disclosure">
+                <summary>Ver instrucciones completas</summary>
+                <pre className="code-block">{aiPrompt}</pre>
+              </details>
+            </section> : <section className="rewind-import-panel rewind-import-receive" aria-labelledby="import-receive-title">
+              <h2 id="import-receive-title">Archivos locales</h2>
+              <p>Trae uno o varios archivos. La app los lee en esta pestaña.</p>
+              <button type="button" className={`rewind-import-drop${dragging ? ' is-dragging' : ''}`}
+                disabled={loading}
+                onClick={() => input.current?.click()}
+                onDragOver={event => { event.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={event => {
+                  event.preventDefault();
+                  setDragging(false);
+                  if (!loading && event.dataTransfer.files.length) void read(Array.from(event.dataTransfer.files));
+                }}>
+                <span className="rewind-drop-icon">
+                  {loading ? <Loader2 size={25} className="rewind-drop-spinner" aria-hidden="true" /> : <FileJson size={25} aria-hidden="true" />}
+                </span>
+                <strong>{loading ? 'Leyendo archivos…' : dragging ? 'Suelta los archivos aquí' : 'Arrastra tus archivos JSON'}</strong>
+                <span>{loading ? 'Estamos preparando tus datos' : 'O haz clic para elegirlos'}</span>
+              </button>
+              <div className="rewind-paste">
+                <label className="field-label" htmlFor="paste-json">Pega aquí el JSON que te devolvió tu asistente:</label>
+                <textarea
+                  ref={pasteInputRef}
+                  id="paste-json"
+                  className="field json-textarea"
+                  rows={3}
+                  placeholder="Pega el JSON completo aquí"
+                  onInput={e => setHasPastedText(e.currentTarget.value.trim().length > 0)}
+                />
+                <button className="secondary-action" type="button" disabled={loading || !hasPastedText} onClick={importPastedJson}>
+                  Crear mi Wrapped <ArrowDownRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </section>}
+          </div>
+
+            <div className="rewind-flow-actions">
+              {importStep === 'prompt' ? (
+                <button className="secondary-action" type="button" onClick={() => goToImportStep('files')}>Ya tengo mi JSON <ArrowDownRight size={16} aria-hidden="true" /></button>
+              ) : (
+                <button className="secondary-action" type="button" onClick={() => goToImportStep('prompt')}>Volver al prompt</button>
+              )}
+              <button className="text-action demo-link" type="button" onClick={loadDemo}><Sparkles size={16} aria-hidden="true" /> Probar la demo</button>
+            </div>
+          </div>
+
+          <details className="upload-more">
+            <summary>Más formas de añadir datos <span>Archivos, carpetas y GitHub</span></summary>
+          <div className="upload-layout upload-alternatives">
+            <section className="panel">
+              <span className="badge-label">ARCHIVOS LOCALES</span>
+              <h2 style={{ marginTop: 18 }}>Importa archivos o carpetas</h2>
               <div
                 className={`drop-zone ${dragging ? 'dragging' : ''}`}
                 onDragOver={e => {
@@ -670,13 +797,12 @@ export default function UploadPage() {
                   <li><strong>Cursor / T3 Code:</strong> usa el prompt para tu IA o la CLI (leen SQLite local).</li>
                 </ul>
               </details>
-              {error && <p className="notice error" role="alert">{error}</p>}
             </section>
 
             <section className="panel">
-              <span className="badge-label">02 / TUS CUENTAS DE GITHUB</span>
-              <h2 style={{ marginTop: 18 }}>Suma tu GitHub personal y el del trabajo.</h2>
-              <p>Añade una o varias cuentas (por ejemplo <code>@personal</code> y <code>@fospuca</code>). Si repites una cuenta en varios archivos, no se suma dos veces.</p>
+              <span className="badge-label">OPCIONAL</span>
+              <h2 style={{ marginTop: 18 }}>Añade tu GitHub</h2>
+              <p>Conecta una o varias cuentas para incluir tus contribuciones.</p>
               {githubBox}
               {extraGithubAccounts.length > 0 && (
                 <div className="notice" style={{ marginTop: 14 }}>
@@ -685,7 +811,7 @@ export default function UploadPage() {
                     <strong>{extraGithubAccounts.map(a => `@${a.login}`).join(' + ')}</strong>.
                   </p>
                   <div className="actions" style={{ margin: '10px 0 0' }}>
-                    <button className="primary-action" type="button" onClick={() => setGithubOnlyView(true)}>
+                    <button className="primary-action" type="button" onClick={() => { setRevealRequested(true); setGithubOnlyView(true); }}>
                       Ver tarjeta de GitHub ahora ↗
                     </button>
                     <button className="text-action" type="button" onClick={loadDemo}>
@@ -696,44 +822,7 @@ export default function UploadPage() {
               )}
             </section>
           </div>
-
-          <section className="panel ai-prompt-panel" style={{ marginTop: 24 }}>
-            <div className="data-heading" style={{ marginBottom: 12 }}>
-              <div>
-                <p className="eyebrow">MÉTODO UNIVERSAL · PARA CUALQUIER HERRAMIENTA</p>
-                <h2>¿Prefieres que tu IA busque todo por ti?</h2>
-                <p style={{ marginTop: 6 }}>
-                  Copia este prompt y pégaselo a <strong>Cursor, Claude Code, Codex, Gemini CLI, T3 Code u OpenCode</strong>. Ella escanea todas tus herramientas locales (incluidas bases SQLite y <code>gh</code>) sin subir prompts y genera el JSON listo para soltar o pegar aquí.
-                </p>
-              </div>
-              <button className="primary-action" type="button" onClick={() => void copyAiPrompt()}>
-                {promptCopied ? <Check size={16} /> : <Bot size={16} />}
-                {promptCopied ? 'Prompt copiado' : 'Copiar prompt para tu IA'}
-              </button>
-            </div>
-            <div className="paste-json-box">
-              <label className="field-label" htmlFor="paste-json">
-                ¿Tu IA ya generó el JSON? Pégalo aquí o arrastra <code>wrapped_data.json</code> arriba:
-              </label>
-              <textarea
-                id="paste-json"
-                className="field json-textarea"
-                rows={4}
-                placeholder='Pega aquí el contenido de wrapped_data.json (o el bloque ```json ... ``` que devolvió tu IA)'
-                value={pastedJson}
-                onChange={e => setPastedJson(e.target.value)}
-              />
-              <div className="actions" style={{ margin: '10px 0 0' }}>
-                <button className="secondary-action" type="button" disabled={!pastedJson.trim()} onClick={importPastedJson}>
-                  <FileJson size={16} /> Cargar JSON pegado
-                </button>
-              </div>
-            </div>
-            <details className="disclosure">
-              <summary>Ver el prompt completo que se copia</summary>
-              <pre className="code-block" style={{ marginTop: 12 }}>{aiPrompt}</pre>
-            </details>
-          </section>
+          </details>
 
           <details className="panel disclosure" style={{ marginTop: 18 }}>
             <summary><strong>¿Prefieres ejecutar la CLI open source directamente en tus equipos?</strong></summary>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { Outfit, JetBrains_Mono } from 'next/font/google';
+import { Outfit, JetBrains_Mono, Syne, Playfair_Display } from 'next/font/google';
 import './globals.css';
+import './editorial.css';
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -12,6 +13,19 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['500', '700', '800'],
   variable: '--font-mono',
+});
+
+const syne = Syne({
+  subsets: ['latin'],
+  weight: ['700', '800'],
+  variable: '--font-syne',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  weight: ['700', '800'],
+  style: ['normal', 'italic'],
+  variable: '--font-serif',
 });
 
 export const metadata: Metadata = {
@@ -28,7 +42,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" className={`${outfit.variable} ${jetbrainsMono.variable} dark`}>
+    <html lang="es" className={`${outfit.variable} ${jetbrainsMono.variable} ${syne.variable} ${playfair.variable} dark`}>
       <body className="min-h-screen bg-[#0a0a0e] font-sans text-[#f4f4f8] antialiased">
         {children}
       </body>

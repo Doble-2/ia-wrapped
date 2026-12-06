@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { rewindCatalogIds } from './rewind-catalog.js';
 
 export const DateRangeSchema = z.object({
   firstDate: z.string(),
@@ -251,6 +252,40 @@ export const GitHubSummarySchema = z.object({
   activeDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(366).optional(),
 });
 
+const EditorialMomentSchema = z.object({
+  title: z.string().trim().min(1).max(80),
+  summary: z.string().trim().min(1).max(180),
+});
+
+const RewindStorySchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  type: z.enum(['identity', 'habit', 'moment', 'achievement', 'reflection']),
+  catalogId: z.enum(rewindCatalogIds).optional().catch(undefined),
+  roast: z.object({
+    friendly: z.string().trim().min(1).max(180).optional().catch(undefined),
+    spicy: z.string().trim().min(1).max(180).optional().catch(undefined),
+    savage: z.string().trim().min(1).max(180).optional().catch(undefined),
+  }).optional().catch(undefined),
+  layout: z.enum(['poster', 'terminal', 'quote', 'badge']),
+  theme: z.enum(['lime', 'lavender', 'orange', 'blue', 'pink', 'ink']),
+  title: z.string().trim().min(1).max(80),
+  body: z.string().trim().min(1).max(240),
+  caption: z.string().trim().min(1).max(240).optional().catch(undefined),
+  evidenceConfidence: z.enum(['verified', 'estimated', 'partial', 'interpretation']).optional().catch(undefined),
+  confidence: z.enum(['observed', 'interpretation']),
+  score: z.number().int().min(0).max(100).default(50),
+  shareable: z.boolean().default(false),
+});
+
+const EditorialSchema = z.object({
+  closing: EditorialMomentSchema.extend({ summary: z.string().trim().min(1).max(240) }).optional().catch(undefined),
+  stories: z.array(RewindStorySchema.optional().catch(undefined)).max(50).optional().catch(undefined),
+  recommendedStories: z.array(z.union([z.enum(['worst', 'best', 'funniest', 'prompts', 'hora', 'racha', 'mes', 'asistente', 'caos', 'github']), z.string().regex(/^imported-[a-z0-9-]{1,40}$/)])).max(10).optional().catch(undefined),
+  worst: EditorialMomentSchema.optional().catch(undefined),
+  best: EditorialMomentSchema.optional().catch(undefined),
+  funniest: EditorialMomentSchema.optional().catch(undefined),
+});
+
 export const WrappedPayloadSchema = z.object({
   schemaVersion: z.literal('1.0').default('1.0'),
   generatedAt: z.string(),
@@ -270,6 +305,7 @@ export const WrappedPayloadSchema = z.object({
     method: z.string(),
     includesText: z.boolean().default(false),
   }).optional(),
+  editorial: EditorialSchema.optional().catch(undefined),
   pro: ProMetricsSchema,
   chaos: ChaosMetricsSchema.optional(),
 });

@@ -15,9 +15,27 @@ export function sanitizeText(input: string): string {
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]');
 }
 
-export function sanitizePayload(payload: WrappedPayload, anonymousMode = false): WrappedPayload {
+export function sanitizePayload(payload: WrappedPayload, anonymousMode = false, keepLocalEditorial = false): WrappedPayload {
   const cloned: WrappedPayload = JSON.parse(JSON.stringify(payload));
   cloned.hostUser = anonymousMode ? 'anon-builder' : sanitizeText(cloned.hostUser);
+
+  if (!keepLocalEditorial) {
+    delete cloned.editorial;
+  } else if (cloned.editorial) {
+    const redactEditorial = (text: string) => sanitizeText(text).replace(/\b(?:https?|ssh|file):\/\/[^\s]+/gi, '[ENLACE OMITIDO]');
+    cloned.editorial.stories = cloned.editorial.stories?.flatMap(story => story ? [{
+      ...story, title: redactEditorial(story.title), body: redactEditorial(story.body), caption: story.caption && redactEditorial(story.caption),
+      roast: story.roast && Object.fromEntries(Object.entries(story.roast).flatMap(([level, text]) =>
+        text ? [[level, redactEditorial(text)]] : [])),
+    }] : []);
+    for (const key of ['worst', 'best', 'funniest', 'closing'] as const) {
+      const moment = cloned.editorial[key];
+      if (moment) {
+        moment.title = redactEditorial(moment.title);
+        moment.summary = redactEditorial(moment.summary);
+      }
+    }
+  }
 
   if (cloned.pro.linguistic.longestPrompt) {
     cloned.pro.linguistic.longestPrompt.snippet = sanitizeText(cloned.pro.linguistic.longestPrompt.snippet);
